@@ -766,6 +766,34 @@ describe('text that is not HTML', () => {
     expect(looksTransactional(body, { plainText: true })).toBe(true);
   });
 
+  it('still removes links and addresses in angle brackets', () => {
+    const body =
+      'From: Discovery Bank <noreply@example.com> Incoming payment <https://example.com/a?b=1> ' +
+      'R 500.00 To Transaction Account Reference: INV <7 ' +
+      'Thursday, 16 July at 08:29 Available balance: <https://example.com/c> R 12,345.67';
+
+    expect(normalizeEmailText(body, { plainText: true })).toBe(
+      'From: Discovery Bank Incoming payment R 500.00 To Transaction Account Reference: INV <7 ' +
+      'Thursday, 16 July at 08:29 Available balance: R 12,345.67'
+    );
+    expect(parseEmail(body, { receivedAt: at, plainText: true })).toMatchObject(expected);
+  });
+
+  it.each(['<https://example.com/x', '<a@b', 'x <https://example.com/ y', '<https:', '<<a:'])(
+    'does not let the reference %s reach the bank\'s text',
+    reference => {
+      const body =
+        `Incoming payment R 500.00 To Transaction Account Reference: ${reference} ` +
+        'Thursday, 16 July at 08:29 Available balance: R 12,345.67 Discovery Bank <https://example.com>';
+
+      const { description, ...bank } = expected;
+      expect(parseEmail(body, { receivedAt: at, plainText: true })).toMatchObject({
+        ...bank,
+        description: reference,
+      });
+    }
+  );
+
   it('parses HTML that normalizeEmailText has already cleaned', () => {
     const html =
       '<p>Incoming payment R 500.00 To Transaction Account</p><p>Reference: INV &lt;7</p>' +

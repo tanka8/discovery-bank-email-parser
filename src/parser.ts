@@ -84,6 +84,7 @@ export interface ParseOptions {
    * Set when the text is not HTML: a `text/plain` body, or the output of
    * {@link normalizeEmailText}. `<` is then text rather than the start of a tag, so
    * one in a payer's reference can't swallow the bank's own text up to the next `>`.
+   * Links and addresses in angle brackets, such as `<https://…>`, are still removed.
    */
   plainText?: boolean;
 }
@@ -193,6 +194,13 @@ function stripTags(raw: string): string {
 }
 
 /**
+ * A link or address the way mail programs write it in plain text: `<https://…>`,
+ * `<name@example.com>`. No whitespace is allowed inside, so a reference that opens
+ * one can't reach the bank's own text after it.
+ */
+const ANGLE_LINK_RE = /<(?:[a-z][a-z0-9+.-]*:|[^\s<>@]+@)[^\s<>]*>/gi;
+
+/**
  * Strip `<style>`/`<script>` blocks and tags, decode the HTML entities
  * Discovery's emails use, and collapse whitespace — so `"R&nbsp;1,120.00"`
  * becomes `"R 1,120.00"` and the amount patterns (which expect a literal space
@@ -206,7 +214,10 @@ export function normalizeEmailText(
   raw: string,
   options?: Pick<ParseOptions, 'plainText'>
 ): string {
-  return (options?.plainText ? raw : stripTags(stripStyleAndScriptBlocks(raw)))
+  const text = options?.plainText
+    ? raw.replace(ANGLE_LINK_RE, ' ')
+    : stripTags(stripStyleAndScriptBlocks(raw));
+  return text
     .replace(/&nbsp;/gi, ' ')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')

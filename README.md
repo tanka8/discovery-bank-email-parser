@@ -108,7 +108,7 @@ The free-text parts of an email — the `Reference:` line (chosen by whoever pay
 | --- | --- | --- | --- |
 | `receivedAt` | `Date \| string` | now | Receipt time, used to infer the year |
 | `accountNames` | `readonly string[]` | see above | Account product names to recognise |
-| `plainText` | `boolean` | `false` | Set for a `text/plain` body or the output of `normalizeEmailText`, so that a `<` is not read as the start of an HTML tag |
+| `plainText` | `boolean` | `false` | Set for a `text/plain` body or the output of `normalizeEmailText`, so that a `<` is not read as the start of an HTML tag. Links such as `<https://…>` are still removed |
 
 `options` may also be a bare `Date` or ISO string as shorthand for `{ receivedAt }`.
 
