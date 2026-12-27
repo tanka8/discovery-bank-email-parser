@@ -746,3 +746,34 @@ describe('deriveFlow', () => {
     expect(deriveFlow('atm_withdrawal', 'debit')).toBe('expense');
   });
 });
+
+describe('text that is not HTML', () => {
+  const at = '2026-07-20T10:00:00Z';
+  const expected = {
+    amount: 500,
+    description: 'INV <7',
+    balanceAfter: 12345.67,
+    transactedAt: '2026-07-16T08:29:00.000+02:00',
+  };
+
+  it('does not read a < in a text/plain reference as the start of a tag', () => {
+    const body =
+      'Incoming payment R 500.00 To Transaction Account Reference: INV <7 ' +
+      'Thursday, 16 July at 08:29 Available balance: R 12,345.67 ' +
+      'Discovery Bank <https://www.discovery.co.za>';
+
+    expect(parseEmail(body, { receivedAt: at, plainText: true })).toMatchObject(expected);
+    expect(looksTransactional(body, { plainText: true })).toBe(true);
+  });
+
+  it('parses HTML that normalizeEmailText has already cleaned', () => {
+    const html =
+      '<p>Incoming payment R 500.00 To Transaction Account</p><p>Reference: INV &lt;7</p>' +
+      '<p>Thursday, 16 July at 08:29</p><p>Available balance: R 12,345.67</p>' +
+      '<p>App &gt; Accounts</p>';
+    const stored = normalizeEmailText(html);
+
+    expect(parseEmail(html, { receivedAt: at })).toMatchObject(expected);
+    expect(parseEmail(stored, { receivedAt: at, plainText: true })).toMatchObject(expected);
+  });
+});
