@@ -5,7 +5,7 @@ Turn [Discovery Bank](https://www.discovery.co.za/bank/) transaction notificatio
 Discovery Bank has no public API, so the notification emails it sends on every card swipe, debit order and transfer are the only real-time feed of your own transactions. This library reads those emails and gives you typed data you can store, categorise or budget with.
 
 - **Zero runtime dependencies.** Runs on Node 18+, Cloudflare Workers, Deno, Bun and the browser.
-- **Text or HTML.** Entity decoding and tag stripping are built in — feed it whatever the mail parser hands you.
+- **Text or HTML.** Entity decoding and tag stripping are built in — feed it whatever the mail parser hands you, and set `plainText` when it isn't HTML.
 - **Deterministic dates.** Discovery's emails carry no year; the parser infers it from the receipt time, so reparsing a stored email years later gives the same answer.
 - **Typed.** Ships TypeScript declarations.
 
@@ -55,6 +55,8 @@ parseEmail(storedBody, { receivedAt: row.received_at });
 parseEmail(storedBody, row.received_at);  // shorthand
 ```
 
+If what you stored is the output of `normalizeEmailText`, pass `plainText: true` as well: it is no longer HTML.
+
 ### Custom account names
 
 For own-account references Discovery prints the product name (`From Transaction Account`) rather than a number, and the set of products differs per customer. The defaults are `Credit Card`, `Demand Savings`, `GBP Account`, `Notice Savings` and `Transaction Account`. Override them if yours differ:
@@ -85,7 +87,9 @@ import { parseEmail } from 'discovery-bank-email-parser';
 export default {
   async email(message: ForwardableEmailMessage, env: Env) {
     const mail = await new PostalMime().parse(await new Response(message.raw).arrayBuffer());
-    const tx = parseEmail(mail.text ?? mail.html ?? '');
+    const tx = mail.text
+      ? parseEmail(mail.text, { plainText: true })
+      : parseEmail(mail.html ?? '');
     if (!tx) return;                       // not a transaction email
     await storeTransaction(env.DB, tx);
   },
@@ -104,6 +108,7 @@ The free-text parts of an email — the `Reference:` line (chosen by whoever pay
 | --- | --- | --- | --- |
 | `receivedAt` | `Date \| string` | now | Receipt time, used to infer the year |
 | `accountNames` | `readonly string[]` | see above | Account product names to recognise |
+| `plainText` | `boolean` | `false` | Set for a `text/plain` body or the output of `normalizeEmailText`, so that a `<` is not read as the start of an HTML tag |
 
 `options` may also be a bare `Date` or ISO string as shorthand for `{ receivedAt }`.
 
@@ -131,7 +136,7 @@ Two of Discovery's labels don't map to their own type. A **"Cash deposit"** emai
 
 Collapses type and direction into the classification you actually budget on. Transfers between your own accounts are neither income nor spend, and card reversals stay `expense` so refunds subtract from net spend instead of inflating income.
 
-### `looksTransactional(rawText): boolean`
+### `looksTransactional(rawText, options?): boolean`
 
 Whether an email is money-movement mail at all. Most emails that fail to parse are *supposed* to fail — marketing, statement notices, competition mailers — so use this to tell those apart from a real transaction the parser couldn't handle, and alert only on the latter.
 
@@ -142,9 +147,11 @@ if (!tx && looksTransactional(body)) {
 }
 ```
 
-### `normalizeEmailText(raw): string`
+Takes the same `plainText` option as `parseEmail`.
 
-Strips tags and decodes entities. `parseEmail` calls it internally; it's exported so you can store the same normalised text you parsed. Idempotent.
+### `normalizeEmailText(raw, options?): string`
+
+Strips tags and decodes entities. `parseEmail` calls it internally; it's exported so you can store the same normalised text you parsed. Takes the same `plainText` option. The result is plain text, so pass `plainText: true` when you parse it.
 
 ## Foreign card payments
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A `<` in a payment reference no longer loses or changes the transaction, when `plainText` is set.** Everything from a `<` to the next `>` was removed as an HTML tag. In text that isn't HTML, a reference such as `INV <7` could remove the bank's own date and balance, and a crafted one could replace the date, or a card payment's amount. Pass the new `plainText: true` option to `parseEmail`, `looksTransactional` or `normalizeEmailText` for a `text/plain` body, and when parsing text that `normalizeEmailText` has already cleaned. HTML bodies parse as before.
+
 ## 1.2.0
 
 ### Fixed

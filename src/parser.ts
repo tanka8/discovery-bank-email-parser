@@ -53,8 +53,11 @@ export interface ParsedTransaction {
  * payments and ATM withdrawals. Transfers and forex transfers omit it, so the
  * exchange-rate line stands in for those.
  */
-export function looksTransactional(rawText: string): boolean {
-  const text = normalizeEmailText(rawText);
+export function looksTransactional(
+  rawText: string,
+  options?: Pick<ParseOptions, 'plainText'>
+): boolean {
+  const text = normalizeEmailText(rawText, options);
   return TRANSACTIONAL_MARKERS.some(re => re.test(text));
 }
 
@@ -77,6 +80,12 @@ export interface ParseOptions {
    * the set differs per customer. Defaults to {@link DEFAULT_ACCOUNT_NAMES}.
    */
   accountNames?: readonly string[];
+  /**
+   * Set when the text is not HTML: a `text/plain` body, or the output of
+   * {@link normalizeEmailText}. `<` is then text rather than the start of a tag, so
+   * one in a payer's reference can't swallow the bank's own text up to the next `>`.
+   */
+  plainText?: boolean;
 }
 
 /** Account product names recognised out of the box. */
@@ -190,11 +199,14 @@ function stripTags(raw: string): string {
  * after `R`) match.
  *
  * {@link parseEmail} calls this itself; it is exported so callers can store the
- * same normalised text they parsed. Idempotent — running it on already
- * normalised text is a no-op.
+ * same normalised text they parsed. The result is plain text, so set `plainText`
+ * when parsing it: a decoded `<` could otherwise be read as the start of a tag.
  */
-export function normalizeEmailText(raw: string): string {
-  return stripTags(stripStyleAndScriptBlocks(raw))
+export function normalizeEmailText(
+  raw: string,
+  options?: Pick<ParseOptions, 'plainText'>
+): string {
+  return (options?.plainText ? raw : stripTags(stripStyleAndScriptBlocks(raw)))
     .replace(/&nbsp;/gi, ' ')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
@@ -344,7 +356,7 @@ export function parseEmail(
       ? { receivedAt: options }
       : options ?? {};
 
-  const text = normalizeEmailText(rawText);
+  const text = normalizeEmailText(rawText, opts);
   const anchor = dateAnchor(opts.receivedAt);
   const accountNames = (opts.accountNames ?? DEFAULT_ACCOUNT_NAMES)
     .map(escapeRegExp)
